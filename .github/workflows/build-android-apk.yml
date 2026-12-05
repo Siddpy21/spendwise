@@ -1,0 +1,64 @@
+name: Build SpendWise Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'spendwise_mobile/**'
+      - '.github/workflows/build-android-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spendwise_mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.0'
+          channel: 'stable'
+
+      - name: Generate Android Gradle wrapper & launcher resources
+        run: |
+          mkdir -p /tmp/sw_custom
+          cp android/app/src/main/AndroidManifest.xml /tmp/sw_custom/AndroidManifest.xml
+          cp android/app/src/main/kotlin/com/spendwise/mobile/MainActivity.kt /tmp/sw_custom/MainActivity.kt
+          cp android/app/src/main/kotlin/com/spendwise/mobile/SpendWiseNotificationListenerService.kt /tmp/sw_custom/SpendWiseNotificationListenerService.kt
+          rm -rf android
+          flutter create . --platforms=android --org com.spendwise --project-name spendwise_mobile
+          rm -rf android/app/src/main/kotlin
+          sed -i 's/com.spendwise.spendwise_mobile/com.spendwise.mobile/g' android/app/build.gradle*
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle*
+          sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' android/app/build.gradle*
+          cp /tmp/sw_custom/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/kotlin/com/spendwise/mobile
+          cp /tmp/sw_custom/MainActivity.kt android/app/src/main/kotlin/com/spendwise/mobile/MainActivity.kt
+          cp /tmp/sw_custom/SpendWiseNotificationListenerService.kt android/app/src/main/kotlin/com/spendwise/mobile/SpendWiseNotificationListenerService.kt
+
+      - name: Install Dart/Flutter dependencies
+        run: flutter pub get
+
+      - name: Run Dart unit tests
+        run: flutter test
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spendwise-android-apk
+          path: spendwise_mobile/build/app/outputs/flutter-apk/app-release.apk

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+data/*.db
+.env
+*.log
+
+# Flutter / Android build artifacts
+spendwise_mobile/.dart_tool/
+spendwise_mobile/.flutter-plugins
+spendwise_mobile/.flutter-plugins-dependencies
+spendwise_mobile/build/
+spendwise_mobile/android/.gradle/
+spendwise_mobile/android/local.properties
+spendwise_mobile/android/app/debug/
+spendwise_mobile/android/app/profile/
+spendwise_mobile/android/app/release/

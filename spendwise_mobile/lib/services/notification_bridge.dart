@@ -24,13 +24,21 @@ class AndroidNotificationBridge {
     try {
       final result = await _method.invokeMethod<bool>('isNotificationAccessGranted');
       return result ?? false;
+    } on MissingPluginException {
+      return false;
     } on PlatformException {
       return false;
     }
   }
 
   static Future<void> openNotificationSettings() async {
-    await _method.invokeMethod('openNotificationSettings');
+    try {
+      await _method.invokeMethod('openNotificationSettings');
+    } on MissingPluginException {
+      // Ignore on non-Android/test environments
+    } on PlatformException {
+      // Ignore if settings activity unavailable
+    }
   }
 
   static Future<List<RawNotificationEvent>> consumePendingNotifications() async {
@@ -45,13 +53,18 @@ class AndroidNotificationBridge {
           text: map['text']?.toString() ?? '',
         );
       }).toList();
+    } on MissingPluginException {
+      return [];
     } on PlatformException {
       return [];
     }
   }
 
   static Stream<RawNotificationEvent> listen() {
-    return _events.receiveBroadcastStream().map((event) {
+    return _events
+        .receiveBroadcastStream()
+        .handleError((_) {})
+        .map((event) {
       final map = Map<String, dynamic>.from(event as Map);
       return RawNotificationEvent(
         packageName: map['packageName']?.toString() ?? '',

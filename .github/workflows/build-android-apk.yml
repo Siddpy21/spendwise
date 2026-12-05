@@ -37,6 +37,7 @@ jobs:
           cp android/app/src/main/AndroidManifest.xml /tmp/sw_custom/AndroidManifest.xml
           cp android/app/src/main/kotlin/com/spendwise/mobile/MainActivity.kt /tmp/sw_custom/MainActivity.kt
           cp android/app/src/main/kotlin/com/spendwise/mobile/SpendWiseNotificationListenerService.kt /tmp/sw_custom/SpendWiseNotificationListenerService.kt
+          cp test/widget_test.dart /tmp/sw_custom/widget_test.dart
           rm -rf android
           flutter create . --platforms=android --org com.spendwise --project-name spendwise_mobile
           rm -rf android/app/src/main/kotlin
@@ -44,6 +45,7 @@ jobs:
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle*
           sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' android/app/build.gradle*
           cp /tmp/sw_custom/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp /tmp/sw_custom/widget_test.dart test/widget_test.dart
           mkdir -p android/app/src/main/kotlin/com/spendwise/mobile
           cp /tmp/sw_custom/MainActivity.kt android/app/src/main/kotlin/com/spendwise/mobile/MainActivity.kt
           cp /tmp/sw_custom/SpendWiseNotificationListenerService.kt android/app/src/main/kotlin/com/spendwise/mobile/SpendWiseNotificationListenerService.kt
@@ -51,8 +53,10 @@ jobs:
       - name: Install Dart/Flutter dependencies
         run: flutter pub get
 
-      - name: Run Dart unit tests
-        run: flutter test
+      - name: Analyze & run Dart unit/widget tests
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
 
       - name: Build Android Release APK
         run: flutter build apk --release

@@ -14,3 +14,8 @@ spendwise_mobile/android/local.properties
 spendwise_mobile/android/app/debug/
 spendwise_mobile/android/app/profile/
 spendwise_mobile/android/app/release/
+
+# Private Android release-signing material (never commit these files)
+*.jks
+*.keystore
+spendwise_mobile/android/key.properties

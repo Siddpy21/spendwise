@@ -3,7 +3,7 @@ name: Build SpendWise Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, security/release-signing ]
     paths:
       - 'spendwise_mobile/**'
       - '.github/workflows/build-android-apk.yml'
@@ -31,24 +31,40 @@ jobs:
           flutter-version: '3.27.0'
           channel: 'stable'
 
-      - name: Generate Android Gradle wrapper & launcher resources
+      - name: Generate Android Gradle wrapper & preserve SpendWise configuration
         run: |
           mkdir -p /tmp/sw_custom
+          cp android/app/build.gradle.kts /tmp/sw_custom/app-build.gradle.kts
           cp android/app/src/main/AndroidManifest.xml /tmp/sw_custom/AndroidManifest.xml
           cp android/app/src/main/kotlin/com/spendwise/mobile/MainActivity.kt /tmp/sw_custom/MainActivity.kt
           cp android/app/src/main/kotlin/com/spendwise/mobile/SpendWiseNotificationListenerService.kt /tmp/sw_custom/SpendWiseNotificationListenerService.kt
           cp test/widget_test.dart /tmp/sw_custom/widget_test.dart
           rm -rf android
           flutter create . --platforms=android --org com.spendwise --project-name spendwise_mobile
-          rm -rf android/app/src/main/kotlin
           sed -i 's/com.spendwise.spendwise_mobile/com.spendwise.mobile/g' android/app/build.gradle*
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle*
           sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' android/app/build.gradle*
+          cp /tmp/sw_custom/app-build.gradle.kts android/app/build.gradle.kts
           cp /tmp/sw_custom/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           cp /tmp/sw_custom/widget_test.dart test/widget_test.dart
           mkdir -p android/app/src/main/kotlin/com/spendwise/mobile
           cp /tmp/sw_custom/MainActivity.kt android/app/src/main/kotlin/com/spendwise/mobile/MainActivity.kt
           cp /tmp/sw_custom/SpendWiseNotificationListenerService.kt android/app/src/main/kotlin/com/spendwise/mobile/SpendWiseNotificationListenerService.kt
+
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing GitHub Actions secret: ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing GitHub Actions secret: ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing GitHub Actions secret: ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing GitHub Actions secret: ANDROID_KEY_PASSWORD"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          test -s android/app/upload-keystore.jks
+          keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
 
       - name: Install Dart/Flutter dependencies
         run: flutter pub get
@@ -59,6 +75,11 @@ jobs:
           flutter test
 
       - name: Build Android Release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/spendwise_mobile/android/app/upload-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release
 
       - name: Upload APK artifact

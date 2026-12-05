@@ -86,7 +86,7 @@ class SpendWiseNotificationListenerService : NotificationListenerService() {
             enqueuePending(sbn.packageName, title, text)
         }
 
-        postCategorizePromptNotification(title, text)
+        postCategorizePromptNotification()
     }
 
     private fun enqueuePending(pkg: String, title: String, text: String) {
@@ -101,7 +101,8 @@ class SpendWiseNotificationListenerService : NotificationListenerService() {
         prefs.edit().putString(KEY_QUEUE, arr.toString()).apply()
     }
 
-    private fun postCategorizePromptNotification(sourceTitle: String, bodyText: String) {
+    // Keep payment details out of SpendWise's own lock-screen notification.
+    private fun postCategorizePromptNotification() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -133,11 +134,11 @@ class SpendWiseNotificationListenerService : NotificationListenerService() {
 
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("SpendWise: New Payment Detected!")
-            .setContentText("Tap to categorize: $sourceTitle — $bodyText")
+            .setContentTitle("SpendWise: New payment detected")
+            .setContentText("Open SpendWise to categorize your payment.")
             .setStyle(
                 Notification.BigTextStyle()
-                    .bigText("$sourceTitle: $bodyText\nTap to choose a category in SpendWise.")
+                    .bigText("Open SpendWise to choose a category for your payment.")
             )
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
